@@ -11,7 +11,7 @@ export function GamesList({
 }: {
   onOpenGame: (gameId: string) => void
 }) {
-  const { games, getTeam, betsForGame, myBetForGame } = useStore()
+  const { games, getTeam, betsForGame, myBetsForGame } = useStore()
 
   const openGames = games.filter((g) => g.status === 'open')
   const closedGames = games.filter((g) => g.status === 'closed')
@@ -28,7 +28,7 @@ export function GamesList({
           openGames.map((game) => {
             const home = getTeam(game.homeTeamId)
             const away = getTeam(game.awayTeamId)
-            const myBet = myBetForGame(game.id)
+            const myBets = myBetsForGame(game.id)
             const count = betsForGame(game.id).length
             return (
               <button
@@ -66,10 +66,12 @@ export function GamesList({
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between">
-                    {myBet ? (
+                    {myBets.length > 0 ? (
                       <Badge className="gap-1 bg-primary/10 text-primary">
                         <CheckCircle2 className="size-3.5" />
-                        Sua aposta: {myBet.scoreHome} x {myBet.scoreAway}
+                        {myBets.length === 1
+                          ? `Sua aposta: ${myBets[0].scoreHome} x ${myBets[0].scoreAway}`
+                          : `Suas apostas: ${myBets.length}`}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-muted-foreground">

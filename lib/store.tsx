@@ -111,7 +111,7 @@ type StoreContextValue = {
   getTeam: (id: string) => Team | undefined
   getUser: (id: string) => User | undefined
   betsForGame: (gameId: string) => Bet[]
-  myBetForGame: (gameId: string) => Bet | undefined
+  myBetsForGame: (gameId: string) => Bet[]
   gameTotal: (gameId: string) => number
   winnersForGame: (gameId: string) => Bet[]
   prizePerWinner: (gameId: string) => number
@@ -136,6 +136,8 @@ type StoreContextValue = {
 
   // apostador
   placeBet: (gameId: string, scoreHome: number, scoreAway: number) => void
+  updateBet: (betId: string, scoreHome: number, scoreAway: number) => void
+  removeBet: (betId: string) => void
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null)
@@ -153,10 +155,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const betsForGame = (gameId: string) =>
       bets.filter((b) => b.gameId === gameId)
 
-    const myBetForGame = (gameId: string) =>
+    const myBetsForGame = (gameId: string) =>
       currentUser
-        ? bets.find((b) => b.gameId === gameId && b.userId === currentUser.id)
-        : undefined
+        ? bets.filter((b) => b.gameId === gameId && b.userId === currentUser.id)
+        : []
 
     const gameTotal = (gameId: string) => {
       const game = games.find((g) => g.id === gameId)
@@ -279,31 +281,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scoreAway: number,
     ) => {
       if (!currentUser) return
-      setBets((prev) => {
-        const existing = prev.find(
-          (b) => b.gameId === gameId && b.userId === currentUser.id,
-        )
-        if (existing) {
-          // Alterar o palpite volta a aposta para pendente de pagamento.
-          return prev.map((b) =>
-            b.id === existing.id
-              ? { ...b, scoreHome, scoreAway, paymentStatus: 'pending' }
-              : b,
-          )
-        }
-        return [
-          ...prev,
-          {
-            id: uid(),
-            gameId,
-            userId: currentUser.id,
-            scoreHome,
-            scoreAway,
-            paymentStatus: 'pending',
-            createdAt: new Date().toISOString(),
-          },
-        ]
-      })
+      // Cada chamada cria uma nova aposta: o apostador pode ter vários palpites
+      // para o mesmo jogo.
+      setBets((prev) => [
+        ...prev,
+        {
+          id: uid(),
+          gameId,
+          userId: currentUser.id,
+          scoreHome,
+          scoreAway,
+          paymentStatus: 'pending',
+          createdAt: new Date().toISOString(),
+        },
+      ])
+    }
+
+    const updateBet = (
+      betId: string,
+      scoreHome: number,
+      scoreAway: number,
+    ) => {
+      // Alterar o palpite volta a aposta para pendente de pagamento.
+      setBets((prev) =>
+        prev.map((b) =>
+          b.id === betId
+            ? { ...b, scoreHome, scoreAway, paymentStatus: 'pending' }
+            : b,
+        ),
+      )
+    }
+
+    const removeBet = (betId: string) => {
+      setBets((prev) => prev.filter((b) => b.id !== betId))
     }
 
     const setBetPayment = (betId: string, status: PaymentStatus) => {
@@ -321,7 +331,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       getTeam,
       getUser,
       betsForGame,
-      myBetForGame,
+      myBetsForGame,
       gameTotal,
       winnersForGame,
       prizePerWinner,
@@ -334,6 +344,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       closeGame,
       setBetPayment,
       placeBet,
+      updateBet,
+      removeBet,
     }
   }, [teams, users, games, bets, currentUser])
 

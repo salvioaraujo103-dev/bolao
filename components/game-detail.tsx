@@ -7,8 +7,11 @@ import {
   Clock,
   Coins,
   Minus,
+  Pencil,
   Plus,
+  Trash2,
   Trophy,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -68,8 +71,10 @@ export function GameDetail({
     getTeam,
     getUser,
     betsForGame,
-    myBetForGame,
+    myBetsForGame,
     placeBet,
+    updateBet,
+    removeBet,
     setBetPayment,
     gameTotal,
     winnersForGame,
@@ -78,10 +83,11 @@ export function GameDetail({
   } = useStore()
 
   const game = games.find((g) => g.id === gameId)
-  const myBet = myBetForGame(gameId)
+  const myBets = myBetsForGame(gameId)
 
-  const [home, setHome] = useState(myBet?.scoreHome ?? 0)
-  const [away, setAway] = useState(myBet?.scoreAway ?? 0)
+  const [home, setHome] = useState(0)
+  const [away, setAway] = useState(0)
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   if (!game) {
     return (
@@ -106,9 +112,36 @@ export function GameDetail({
   const pendingBets = bets.filter((b) => b.paymentStatus === 'pending')
   const paidBets = bets.filter((b) => b.paymentStatus === 'paid')
 
+  function resetForm() {
+    setEditingId(null)
+    setHome(0)
+    setAway(0)
+  }
+
   function handleSubmit() {
-    placeBet(gameId, home, away)
-    toast.success(`Aposta registrada: ${home} x ${away}`)
+    if (editingId) {
+      updateBet(editingId, home, away)
+      toast.success(`Aposta atualizada: ${home} x ${away}`)
+    } else {
+      placeBet(gameId, home, away)
+      toast.success(`Aposta registrada: ${home} x ${away}`)
+    }
+    resetForm()
+  }
+
+  function startEdit(bet: (typeof myBets)[number]) {
+    setEditingId(bet.id)
+    setHome(bet.scoreHome)
+    setAway(bet.scoreAway)
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  function handleRemove(betId: string) {
+    removeBet(betId)
+    if (editingId === betId) resetForm()
+    toast.success('Aposta removida.')
   }
 
   function renderBet(b: (typeof bets)[number]) {
@@ -237,7 +270,7 @@ export function GameDetail({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {myBet ? 'Alterar sua aposta' : 'Registrar sua aposta'}
+              {editingId ? 'Alterar aposta' : 'Registrar nova aposta'}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
@@ -256,9 +289,91 @@ export function GameDetail({
                 onChange={setAway}
               />
             </div>
-            <Button onClick={handleSubmit} className="w-full">
-              {myBet ? 'Atualizar aposta' : 'Confirmar aposta'}
-            </Button>
+            <div className="flex gap-2">
+              {editingId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resetForm}
+                  className="flex-1"
+                >
+                  <X className="size-4" /> Cancelar
+                </Button>
+              )}
+              <Button onClick={handleSubmit} className="flex-1">
+                {editingId ? 'Atualizar aposta' : 'Adicionar aposta'}
+              </Button>
+            </div>
+            {!editingId && myBets.length > 0 && (
+              <p className="text-center text-xs text-muted-foreground">
+                Você já tem {myBets.length}{' '}
+                {myBets.length === 1 ? 'aposta' : 'apostas'} neste jogo. Você
+                pode adicionar quantas quiser.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Minhas apostas */}
+      {myBets.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Minhas apostas ({myBets.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {myBets.map((b) => {
+              const isPaid = b.paymentStatus === 'paid'
+              return (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md bg-secondary px-2.5 py-0.5 text-sm font-bold tabular-nums">
+                      {b.scoreHome} x {b.scoreAway}
+                    </span>
+                    <Badge
+                      variant={isPaid ? 'default' : 'secondary'}
+                      className={`gap-1 text-xs ${isPaid ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
+                    >
+                      {isPaid ? (
+                        <CheckCircle2 className="size-3.5" />
+                      ) : (
+                        <Clock className="size-3.5" />
+                      )}
+                      {isPaid ? 'Paga' : 'Pendente'}
+                    </Badge>
+                  </div>
+                  {!isClosed && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        onClick={() => startEdit(b)}
+                        aria-label="Editar aposta"
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-8 text-destructive hover:text-destructive"
+                        onClick={() => handleRemove(b.id)}
+                        aria-label="Remover aposta"
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </CardContent>
         </Card>
       )}
