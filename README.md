@@ -1,3 +1,6 @@
+## Modelagem do Banco de Dados
+
+```mermaid
 erDiagram
     USUARIOS ||--o{ OBRA_MEMBROS : "participa"
     OBRAS ||--o{ OBRA_MEMBROS : "possui"
@@ -98,3 +101,4 @@ erDiagram
         string content_type "image/jpeg, application/pdf"
         timestamp criado_em
     }
+```
